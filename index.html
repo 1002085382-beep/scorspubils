@@ -783,6 +783,8 @@
                         <input type="text" value="${st.name.replace(/"/g, '&quot;')}"
                             onchange="updateStudentName('${st.id}', this.value)"
                             onkeydown="if(event.key==='Enter') this.blur()"
+                            class="w-full font-bold text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1 outline-none" />
+                    </td>
                     ${term.criteria.map((c, cIdx) => {
                         const val = (st.grades && st.grades[c.id] !== undefined && st.grades[c.id] !== '') ? st.grades[c.id] : '';
                         return `<td class="py-2 px-1 text-center">
