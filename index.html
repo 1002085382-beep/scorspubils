@@ -337,6 +337,7 @@
         let firestoreDocRef = null;
         let isRemoteUpdate = false;
         let cloudSaveTimer = null;
+        let lastLocalSaveTime = 0;
 
         try {
             if (typeof firebase !== 'undefined' && firebase.apps) {
@@ -500,12 +501,14 @@
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
 
                 if (firestoreDocRef && !isRemoteUpdate) {
+                    lastLocalSaveTime = Date.now();
                     clearTimeout(cloudSaveTimer);
                     cloudSaveTimer = setTimeout(async () => {
                         try {
+                            lastLocalSaveTime = Date.now();
                             await firestoreDocRef.set({
                                 payload: JSON.stringify(appData),
-                                updatedAt: Date.now()
+                                updatedAt: lastLocalSaveTime
                             });
                             if (badge && text) {
                                 text.textContent = 'متزامن سحابياً ✓';
@@ -537,8 +540,11 @@
 
             firestoreDocRef.onSnapshot((doc) => {
                 if (doc.exists) {
+                    // تجاهل التحديثات الصادرة من نفس الجهاز أو أثناء الكتابة حتى لا يفقد مربع الإدخال التركيز
+                    if (doc.metadata && doc.metadata.hasPendingWrites) return;
                     const data = doc.data();
                     if (data && data.payload) {
+                        if (data.updatedAt && data.updatedAt <= lastLocalSaveTime) return;
                         try {
                             const remote = JSON.parse(data.payload);
                             if (remote && Array.isArray(remote.classes)) {
@@ -549,7 +555,14 @@
                                     appData.activeClassId = appData.classes[0].id;
                                 }
                                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-                                renderAll();
+                                // لا نُعيد رسم الجدول إذا كان المستخدم يكتب داخل خانة علامة
+                                const activeEl = document.activeElement;
+                                const isTypingGrade = activeEl && activeEl.classList && activeEl.classList.contains('grade-input');
+                                if (!isTypingGrade) {
+                                    renderAll();
+                                } else {
+                                    updateHeaderStats();
+                                }
                                 isRemoteUpdate = false;
                             }
                         } catch (e) {
@@ -770,14 +783,14 @@
                         <input type="text" value="${st.name.replace(/"/g, '&quot;')}"
                             onchange="updateStudentName('${st.id}', this.value)"
                             onkeydown="if(event.key==='Enter') this.blur()"
-                            class="w-full font-bold text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1 outline-none" />
-                    </td>
-                    ${term.criteria.map(c => {
+                    ${term.criteria.map((c, cIdx) => {
                         const val = (st.grades && st.grades[c.id] !== undefined && st.grades[c.id] !== '') ? st.grades[c.id] : '';
                         return `<td class="py-2 px-1 text-center">
                             <input type="number" step="0.5" placeholder="-" value="${val}"
+                                data-row="${idx}" data-col="${cIdx}"
                                 oninput="updateGrade('${st.id}', '${c.id}', this.value)"
-                                class="w-20 text-center px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-indigo-500 outline-none font-bold text-slate-800" />
+                                onkeydown="handleGradeKeydown(event, ${idx}, ${cIdx})"
+                                class="grade-input w-20 text-center px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/60 focus:bg-white focus:border-indigo-500 outline-none font-bold text-slate-800" />
                         </td>`;
                     }).join('')}
                     <td id="final_${st.id}" class="py-2 px-3 text-center font-extrabold text-indigo-800 bg-indigo-50/40">${finalVal !== null ? finalVal : '-'}</td>
@@ -1054,6 +1067,31 @@
             if (cell) cell.textContent = f !== null ? f : '-';
             updateHeaderStats();
             saveData();
+        }
+
+        function handleGradeKeydown(event, row, col) {
+            let nextRow = row;
+            let nextCol = col;
+            if (event.key === 'ArrowDown' || event.key === 'Enter') {
+                event.preventDefault();
+                nextRow = row + 1;
+            } else if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                nextRow = row - 1;
+            } else if (event.key === 'ArrowLeft') {
+                event.preventDefault();
+                nextCol = col + 1; // اتجاه RTL: اليسار ينتقل للعمود التالي
+            } else if (event.key === 'ArrowRight') {
+                event.preventDefault();
+                nextCol = col - 1; // اتجاه RTL: اليمين ينتقل للعمود السابق
+            } else {
+                return;
+            }
+            const target = document.querySelector(`.grade-input[data-row="${nextRow}"][data-col="${nextCol}"]`);
+            if (target) {
+                target.focus();
+                target.select();
+            }
         }
 
         /* ---------------- Import From Another Term ---------------- */
