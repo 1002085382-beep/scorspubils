@@ -8,19 +8,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <!-- تحميل مكتبة Chart.js للرسوم البيانية -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- تحميل مكتبة SheetJS لتصدير ملفات Excel حقيقية (.xlsx) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <!-- تحميل Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        cairo: ['Cairo', 'sans-serif'],
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         body {
             font-family: 'Cairo', sans-serif;
@@ -53,6 +44,14 @@
         }
         .print-only {
             display: none;
+        }
+        /* تأثير وميض لطيف للأيقونة النشطة للصف والفصل/الربع */
+        @keyframes soft-pulse-dot {
+            0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.75); }
+            50% { transform: scale(1.25); opacity: 0.75; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0); }
+        }
+        .active-pulse-dot {
+            animation: soft-pulse-dot 1.4s ease-in-out infinite;
         }
     </style>
 </head>
@@ -172,12 +171,14 @@
                             </div>
                         </div>
 
-                        <!-- أزرار التبديل بين الفصول الدراسية الثلاثة -->
+                        <!-- أزرار التبديل بين الفصول والأرباع الدراسية -->
                         <div class="no-print mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="flex items-center gap-2 bg-slate-100 p-1 rounded-xl w-fit">
-                                <button onclick="selectTerm('term1')" id="btn-term1" class="term-btn px-4 py-1.5 rounded-lg text-xs font-bold transition">الفصل الأول</button>
-                                <button onclick="selectTerm('term2')" id="btn-term2" class="term-btn px-4 py-1.5 rounded-lg text-xs font-bold transition">الفصل الثاني</button>
-                                <button onclick="selectTerm('term3')" id="btn-term3" class="term-btn px-4 py-1.5 rounded-lg text-xs font-bold transition">الفصل الثالث</button>
+                            <div class="flex items-center flex-wrap gap-2 bg-slate-100 p-1 rounded-xl w-fit">
+                                <button onclick="selectTerm('term1')" id="btn-term1" class="term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition">الفصل الأول</button>
+                                <button onclick="selectTerm('term2')" id="btn-term2" class="term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition">الفصل الثاني</button>
+                                <button onclick="selectTerm('term3')" id="btn-term3" class="term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition">الفصل الثالث</button>
+                                <button onclick="selectTerm('q1')" id="btn-q1" class="term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition">الربع الأول</button>
+                                <button onclick="selectTerm('q2')" id="btn-q2" class="term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition">الربع الثاني</button>
                             </div>
 
                             <!-- إحصائيات سريعة -->
@@ -239,57 +240,51 @@
                         </form>
 
                         <!-- استيراد قائمة أسماء الطلاب من صورة -->
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center flex-wrap gap-2">
+                            <button type="button" onclick="openImportGradesModal()"
+                                    class="bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold px-3.5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
+                                <span>استيراد علامات من فصل/ربع</span>
+                            </button>
                             <input type="file" id="imageImportInput" accept="image/*" class="hidden" onchange="handleImageImport(event)">
                             <button type="button" onclick="document.getElementById('imageImportInput').click()" id="importImageBtn"
                                     class="bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold px-4 py-2.5 rounded-xl transition flex items-center gap-2">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
                                 <span>استيراد من صورة</span>
                             </button>
+                            <button type="button" onclick="openApiKeyModal()" title="إعداد مفتاح قراءة الصور (Gemini API)"
+                                    class="bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold p-2.5 rounded-xl transition">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path></svg>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- الجدول -->
+                    <!-- جدول الطلاب والعلامات -->
                     <div class="overflow-x-auto">
-                        <table class="w-full text-right border-collapse">
-                            <thead id="gradesTableHead" class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600">
-                                <!-- يتم بناء الترويسة هنا -->
-                            </thead>
-                            <tbody id="gradesTableBody" class="divide-y divide-slate-100 text-sm">
-                                <!-- يتم بناء صفوف الطلاب هنا -->
-                            </tbody>
+                        <table class="w-full text-sm border-collapse">
+                            <thead id="gradesTableHead" class="bg-slate-50 text-slate-600 text-xs font-extrabold border-b border-slate-200"></thead>
+                            <tbody id="gradesTableBody" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
-
-                    <!-- حالة عدم وجود طلاب -->
-                    <div id="emptyStudentsHint" class="hidden text-center py-10 text-slate-400 text-sm">
-                        لا يوجد طلاب في هذا الصف بعد. أضف طالباً يدوياً أو استخدم زر "استيراد من صورة".
+                    <div id="emptyStudentsHint" class="hidden text-center py-12 text-slate-400 text-sm">
+                        لا يوجد طلاب في هذا الصف بعد. أضف طالباً يدوياً أو استورد الأسماء من صورة.
                     </div>
                 </section>
 
-                <!-- قسم الرسوم البيانية التفاعلية حسب المعايير (صفحة منفردة) -->
-                <section id="chartsSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-8">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                <!-- قسم الرسوم البيانية (صفحة منفردة عند الضغط على زر رسوم بيانية) -->
+                <section id="chartsSection" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                         <div>
-                            <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2.5">
-                                <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                                </span>
-                                الرسوم البيانية وتحليل العلامات حسب المعايير
-                            </h3>
-                            <p class="text-xs text-slate-500 mt-1">عرض موسّع وواضح لمتوسط الصف ومقارنة علامات الطلاب</p>
+                            <h3 class="text-lg font-extrabold text-slate-800">الرسوم البيانية وتحليل العلامات</h3>
+                            <p class="text-xs text-slate-500">عرض بصري واضح لمستوى الصف حسب المعايير والطلاب</p>
                         </div>
-                        <div class="no-print flex flex-wrap items-center gap-2">
-                            <label for="chartCriterionFilter" class="text-xs font-bold text-slate-600 whitespace-nowrap">عرض الطلاب حسب:</label>
+                        <div class="flex items-center gap-2">
+                            <label for="chartCriterionFilter" class="text-xs font-bold text-slate-600">عرض:</label>
                             <select id="chartCriterionFilter" onchange="renderCharts()"
                                     class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
                                 <option value="final">المعدل النهائي</option>
                                 <option value="distribution">توزيع التقديرات</option>
                             </select>
-                            <button onclick="toggleChartsView(false)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                                العودة للجدول
-                            </button>
                         </div>
                     </div>
 
@@ -357,6 +352,56 @@
         </div>
     </div>
 
+    <!-- نافذة استيراد العلامات النهائية من فصل/ربع آخر -->
+    <div id="importGradesModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 class="text-lg font-extrabold text-slate-800 mb-1">استيراد العلامات النهائية</h3>
+            <p class="text-xs text-slate-500 mb-4">انقل المعدلات النهائية للطلاب من ربع أو فصل آخر إلى عمود معيار في <span id="importTargetTermName" class="font-bold text-indigo-600"></span>.</p>
+            <form onsubmit="executeImportGrades(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">1. اختر المصدر (نقل المعدل النهائي من):</label>
+                    <select id="importSourceTerm" required
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">2. إلى عمود المعيار التالي:</label>
+                    <select id="importTargetCriterion" required
+                            class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </select>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeImportGradesModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition">إلغاء</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition">نقل العلامات الآن</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة إعداد مفتاح Gemini API لقراءة الصور -->
+    <div id="apiKeyModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+            <h3 class="text-lg font-extrabold text-slate-800 mb-1">إعداد مفتاح قراءة الصور</h3>
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                عند تشغيل التطبيق خارج بيئة العرض (مثل GitHub Pages)، تحتاج لإدخال مفتاح <b>Gemini API</b> المجاني من Google AI Studio. يُحفظ المفتاح في متصفحك فقط ولا تتم مشاركته مع أي جهة.
+            </p>
+            <form onsubmit="saveApiKeyFromModal(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">مفتاح Gemini API</label>
+                    <input type="password" id="apiKeyInput" placeholder="AIzaSy..." dir="ltr"
+                           class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-2">
+                    <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener" class="text-xs font-bold text-indigo-600 hover:underline">الحصول على مفتاح مجاني ↗</a>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition">إلغاء</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition">حفظ المفتاح</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- إشعار Toast -->
     <div id="toast" class="hidden fixed bottom-5 left-5 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-bold text-white transition-all duration-300 flex items-center gap-2"></div>
 
@@ -367,14 +412,20 @@
         const TERM_LABELS = {
             term1: 'الفصل الأول',
             term2: 'الفصل الثاني',
-            term3: 'الفصل الثالث'
+            term3: 'الفصل الثالث',
+            q1: 'الربع الأول',
+            q2: 'الربع الثاني'
         };
 
         const TERM_COLORS = {
             term1: { bg: 'bg-sky-600',     softBg: 'bg-sky-50',     text: 'text-sky-700',     border: 'border-sky-200',     hover: 'hover:bg-sky-100/70' },
             term2: { bg: 'bg-emerald-600', softBg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', hover: 'hover:bg-emerald-100/70' },
-            term3: { bg: 'bg-purple-600',  softBg: 'bg-purple-50',  text: 'text-purple-700',  border: 'border-purple-200',  hover: 'hover:bg-purple-100/70' }
+            term3: { bg: 'bg-purple-600',  softBg: 'bg-purple-50',  text: 'text-purple-700',  border: 'border-purple-200',  hover: 'hover:bg-purple-100/70' },
+            q1:    { bg: 'bg-amber-600',   softBg: 'bg-amber-50',   text: 'text-amber-700',   border: 'border-amber-200',   hover: 'hover:bg-amber-100/70' },
+            q2:    { bg: 'bg-rose-600',    softBg: 'bg-rose-50',    text: 'text-rose-700',    border: 'border-rose-200',    hover: 'hover:bg-rose-100/70' }
         };
+
+        const ALL_TERM_KEYS = ['term1', 'term2', 'term3', 'q1', 'q2'];
 
         const CLASS_COLORS = [
             { id: 'indigo',  name: 'أزرق نيلي', bg: 'bg-indigo-600',  softBg: 'bg-indigo-50',  border: 'border-indigo-300', text: 'text-indigo-800',  hex: '#4f46e5' },
@@ -413,6 +464,7 @@
         let criteriaAvgChartInstance = null;
         let studentsCompareChartInstance = null;
         let isChartsViewOpen = false;
+
         // ================= التخزين والترحيل =================
         function loadData() {
             try {
@@ -434,22 +486,43 @@
 
         function migrateClassData(cls, idx) {
             const colorId = cls.colorId || CLASS_COLORS[idx % CLASS_COLORS.length].id;
-            if (cls.terms && cls.terms.term1) {
-                return { ...cls, colorId };
+            const terms = cls.terms || {};
+
+            ALL_TERM_KEYS.forEach(k => {
+                if (!terms[k]) terms[k] = createEmptyTermData();
+            });
+
+            let baseStudents = null;
+            if (Array.isArray(cls.students) && cls.students.length > 0) {
+                baseStudents = cls.students;
+            } else {
+                for (const k of ALL_TERM_KEYS) {
+                    if (Array.isArray(terms[k]?.students) && terms[k].students.length > 0) {
+                        baseStudents = terms[k].students;
+                        break;
+                    }
+                }
             }
-            // ترحيل من نسخة قديمة بدون فصول
+
+            if (baseStudents) {
+                ALL_TERM_KEYS.forEach(k => {
+                    const existingGradesMap = {};
+                    (terms[k].students || []).forEach(s => {
+                        existingGradesMap[s.id] = s.grades || {};
+                    });
+                    terms[k].students = baseStudents.map(s => ({
+                        id: s.id,
+                        name: s.name,
+                        grades: existingGradesMap[s.id] || {}
+                    }));
+                });
+            }
+
             return {
                 id: cls.id || ('cls_' + Date.now() + '_' + idx),
                 name: cls.name || 'صف دراسي',
                 colorId,
-                terms: {
-                    term1: {
-                        criteria: Array.isArray(cls.criteria) ? cls.criteria : createEmptyTermData().criteria,
-                        students: Array.isArray(cls.students) ? cls.students : []
-                    },
-                    term2: createEmptyTermData(),
-                    term3: createEmptyTermData()
-                }
+                terms
             };
         }
 
@@ -473,6 +546,34 @@
                 active.terms[appData.activeTerm] = createEmptyTermData();
             }
             return active.terms[appData.activeTerm];
+        }
+
+        function syncStudentsAcrossTerms(action, payload) {
+            const active = getActiveClass();
+            if (!active || !active.terms) return;
+
+            ALL_TERM_KEYS.forEach(tKey => {
+                if (!active.terms[tKey]) active.terms[tKey] = createEmptyTermData();
+                const list = active.terms[tKey].students;
+
+                if (action === 'add') {
+                    if (!list.some(s => s.id === payload.id)) {
+                        list.push({ id: payload.id, name: payload.name, grades: {} });
+                    }
+                } else if (action === 'rename') {
+                    const st = list.find(s => s.id === payload.id);
+                    if (st) st.name = payload.name;
+                } else if (action === 'delete') {
+                    active.terms[tKey].students = list.filter(s => s.id !== payload.id);
+                } else if (action === 'reorder') {
+                    const orderIds = payload.orderIds;
+                    const map = {};
+                    list.forEach(s => { map[s.id] = s; });
+                    active.terms[tKey].students = orderIds
+                        .filter(id => map[id])
+                        .map(id => map[id]);
+                }
+            });
         }
 
         // ================= الإشعارات والتأكيد =================
@@ -538,7 +639,9 @@
                 terms: {
                     term1: createEmptyTermData(),
                     term2: createEmptyTermData(),
-                    term3: createEmptyTermData()
+                    term3: createEmptyTermData(),
+                    q1: createEmptyTermData(),
+                    q2: createEmptyTermData()
                 }
             };
             appData.classes.push(newClass);
@@ -688,18 +791,15 @@
             const name = nameEl.value.trim();
             if (!name) return;
 
-            termData.students.push({
-                id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-                name,
-                grades: {}
-            });
+            const newId = 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            syncStudentsAcrossTerms('add', { id: newId, name });
             nameEl.value = '';
             saveData();
             renderClassList();
             renderGradesTable();
             updateClassStats();
             renderCharts();
-            showToast('تم إضافة الطالب');
+            showToast('تم إضافة الطالب إلى جميع الفصول والأرباع');
         }
 
         function updateStudentName(stId, newName) {
@@ -714,16 +814,16 @@
                 return;
             }
             if (student.name === trimmed) return;
-            student.name = trimmed;
+            syncStudentsAcrossTerms('rename', { id: stId, name: trimmed });
             saveData();
             renderCharts();
-            showToast('تم تعديل اسم الطالب');
+            showToast('تم تعديل اسم الطالب في جميع الفصول');
         }
 
         function deleteStudent(stId) {
             const termData = getActiveTermData();
             if (!termData) return;
-            termData.students = termData.students.filter(s => s.id !== stId);
+            syncStudentsAcrossTerms('delete', { id: stId });
             saveData();
             renderClassList();
             renderGradesTable();
@@ -751,54 +851,6 @@
             updateStudentAverageCell(student);
             updateClassStats();
             renderCharts();
-        }
-
-        function updateStudentName(stId, newName) {
-            const termData = getActiveTermData();
-            if (!termData) return;
-            const student = termData.students.find(s => s.id === stId);
-            if (!student) return;
-            const trimmed = newName.trim();
-            if (!trimmed) {
-                renderGradesTable();
-                showToast('لا يمكن ترك اسم الطالب فارغاً', true);
-                return;
-            }
-            if (student.name === trimmed) return;
-            student.name = trimmed;
-            saveData();
-            showToast('تم تعديل اسم الطالب');
-        }
-
-        function deleteStudent(stId) {
-            const termData = getActiveTermData();
-            if (!termData) return;
-            termData.students = termData.students.filter(s => s.id !== stId);
-            saveData();
-            renderClassList();
-            renderGradesTable();
-            updateClassStats();
-            showToast('تم حذف الطالب');
-        }
-
-        function updateGrade(stId, crId, value) {
-            const termData = getActiveTermData();
-            if (!termData) return;
-            const student = termData.students.find(s => s.id === stId);
-            if (!student) return;
-            if (!student.grades) student.grades = {};
-
-            if (value === '' || value === null) {
-                delete student.grades[crId];
-            } else {
-                const num = parseFloat(value);
-                if (!isNaN(num)) {
-                    student.grades[crId] = Math.max(0, Math.min(100, num));
-                }
-            }
-            saveData();
-            updateStudentAverageCell(student);
-            updateClassStats();
         }
 
         function calculateStudentAverage(student, criteria) {
@@ -832,6 +884,56 @@
         }
 
         // ================= استيراد الأسماء من صورة =================
+        function getSavedGeminiApiKey() {
+            try {
+                return localStorage.getItem('gemini_api_key') || '';
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function setSavedGeminiApiKey(key) {
+            try {
+                localStorage.setItem('gemini_api_key', key.trim());
+            } catch (e) {}
+        }
+
+        function openApiKeyModal() {
+            const input = document.getElementById('apiKeyInput');
+            if (input) input.value = getSavedGeminiApiKey();
+            document.getElementById('apiKeyModal').classList.remove('hidden');
+            setTimeout(() => input?.focus(), 100);
+        }
+
+        function closeApiKeyModal() {
+            document.getElementById('apiKeyModal').classList.add('hidden');
+        }
+
+        function saveApiKeyFromModal(event) {
+            event.preventDefault();
+            const val = document.getElementById('apiKeyInput').value.trim();
+            setSavedGeminiApiKey(val);
+            closeApiKeyModal();
+            if (val) {
+                showToast('تم حفظ المفتاح بنجاح، يمكنك الآن استيراد الصورة');
+            } else {
+                showToast('تم مسح المفتاح');
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const result = String(reader.result || '');
+                    const base64 = result.includes(',') ? result.split(',')[1] : result;
+                    resolve(base64);
+                };
+                reader.onerror = () => reject(new Error('تعذّر قراءة ملف الصورة'));
+                reader.readAsDataURL(file);
+            });
+        }
+
         async function handleImageImport(event) {
             const file = event.target.files?.[0];
             if (!file) return;
@@ -847,17 +949,24 @@
 
             try {
                 const base64Data = await fileToBase64(file);
-                const apiKey = "";
+                const apiKey = getSavedGeminiApiKey();
                 const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+                const promptText = `أنت خبير في قراءة الجداول المدرسية العربية.
+اقرأ جميع صفوف الطلاب من الصورة المرفقة بدقة.
+إذا كان الجدول مقسماً إلى أعمدة مثل (اسم العائلة | الاسم الأول | اسم الأب) أو أي ترتيب مشابه:
+- ادمج كل صف في اسم كامل واضح بالترتيب الطبيعي: "الاسم الأول اسم الأب اسم العائلة" (إذا كانت خانة اسم الأب فارغة فاكتب "الاسم الأول اسم العائلة" فقط).
+- تجاهل صف العناوين/الترويسة مثل "اسم العائلة" أو "الاسم الأول" أو "اسم الأب" أو "اسم الطالب".
+- أرجع الأسماء فقط كمصفوفة JSON من النصوص (strings).`;
 
                 const payload = {
                     contents: [{
                         role: "user",
                         parts: [
-                            { text: "استخرج جميع أسماء الطلاب الموجودة في هذه الصورة بدقة. أرجع الأسماء فقط كمصفوفة JSON من النصوص (strings) بدون أي أرقام تسلسلية أو نصوص إضافية." },
+                            { text: promptText },
                             {
                                 inlineData: {
-                                    mimeType: file.type || "image/png",
+                                    mimeType: file.type || "image/jpeg",
                                     data: base64Data
                                 }
                             }
@@ -877,10 +986,24 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+
                 const result = await response.json();
-                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (!response.ok) {
+                    const errCode = result?.error?.code || response.status;
+                    if (errCode === 400 || errCode === 401 || errCode === 403 || !apiKey) {
+                        openApiKeyModal();
+                        showToast('يرجى إدخال مفتاح Gemini API لقراءة الصور', true);
+                        return;
+                    }
+                    throw new Error(result?.error?.message || 'فشل الاتصال بخدمة قراءة الصور');
+                }
+
+                let rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
                 if (!rawText) throw new Error('لم يتم العثور على أسماء');
 
+                // تنظيف أي علامات markdown إن وجدت قبل تحويل النص إلى JSON
+                rawText = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
                 const names = JSON.parse(rawText);
                 if (!Array.isArray(names) || names.length === 0) {
                     showToast('لم يتم العثور على أسماء واضحة في الصورة', true);
@@ -891,65 +1014,157 @@
                 names.forEach(name => {
                     const clean = String(name).trim();
                     if (clean) {
-                        termData.students.push({
-                            id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-                            name: clean,
-                            grades: {}
-                        });
+                        const newId = 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+                        syncStudentsAcrossTerms('add', { id: newId, name: clean });
                         added++;
                     }
                 });
 
-                saveData();
-                renderClassList();
-                renderGradesTable();
-                updateClassStats();
-                renderCharts();
-                showToast(`تم استيراد ${added} طالب بنجاح!`);
+                if (added > 0) {
+                    saveData();
+                    renderClassList();
+                    renderGradesTable();
+                    updateClassStats();
+                    renderCharts();
+                    showToast(`تم استيراد ${added} طالب بنجاح!`);
+                } else {
+                    showToast('لم يتم إضافة أي أسماء جديدة', true);
+                }
             } catch (err) {
-                console.error(err);
-                showToast('حدث خطأ أثناء قراءة الصورة، تأكد من وضوح الأسماء', true);
+                console.error('خطأ في استيراد الأسماء من الصورة:', err);
+                showToast('حدث خطأ أثناء قراءة الصورة: ' + (err.message || 'تأكد من وضوحها'), true);
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalHTML;
             }
         }
 
-        function fileToBase64(file) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result.split(',')[1]);
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-
-        // ================= التصدير إلى Excel (CSV) =================
+        // ================= التصدير إلى Excel حقيقي (.xlsx) =================
         function exportToCSV() {
             const active = getActiveClass();
             const termData = getActiveTermData();
             if (!active || !termData) return;
 
+            const termTitle = TERM_LABELS[appData.activeTerm] || '';
             const headers = ['#', 'اسم الطالب', ...termData.criteria.map(c => `${c.name} (${c.weight}%)`), 'المعدل النهائي'];
             const rows = termData.students.map((st, idx) => {
                 const avg = calculateStudentAverage(st, termData.criteria);
                 return [
                     idx + 1,
-                    `"${st.name.replace(/"/g, '""')}"`,
-                    ...termData.criteria.map(c => st.grades?.[c.id] ?? ''),
-                    avg === null ? '' : avg.toFixed(1)
+                    st.name,
+                    ...termData.criteria.map(c => {
+                        const val = st.grades?.[c.id];
+                        return (val === undefined || val === null || val === '') ? '' : Number(val);
+                    }),
+                    avg === null ? '' : Number(avg.toFixed(1))
                 ];
             });
 
-            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `${active.name}_${TERM_LABELS[appData.activeTerm]}.csv`;
-            link.click();
-            URL.revokeObjectURL(url);
-            showToast('تم تصدير ملف Excel بنجاح');
+            if (typeof XLSX !== 'undefined') {
+                const aoa = [headers, ...rows];
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+                ws['!views'] = [{ RTL: true }];
+                ws['!cols'] = [
+                    { wch: 6 },
+                    { wch: 28 },
+                    ...termData.criteria.map(c => ({ wch: Math.max(16, `${c.name} (${c.weight}%)`.length + 4) })),
+                    { wch: 16 }
+                ];
+
+                const wb = XLSX.utils.book_new();
+                wb.Workbook = { Views: [{ RTL: true }] };
+                const safeSheetName = `${active.name}_${termTitle}`.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
+                XLSX.utils.book_append_sheet(wb, ws, safeSheetName || 'التقييم');
+                XLSX.writeFile(wb, `${active.name}_${termTitle}.xlsx`);
+                showToast('تم تصدير ملف Excel (.xlsx) بنجاح');
+            } else {
+                const csvRows = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';'));
+                const csvContent = '\uFEFFsep=;\n' + csvRows.join('\n');
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${active.name}_${termTitle}.csv`;
+                link.click();
+                URL.revokeObjectURL(url);
+                showToast('تم تصدير ملف Excel بنجاح');
+            }
+        }
+
+        // ================= استيراد العلامات النهائية من فصل/ربع آخر =================
+        function openImportGradesModal() {
+            const active = getActiveClass();
+            const currentTermData = getActiveTermData();
+            if (!active || !currentTermData) return;
+
+            document.getElementById('importTargetTermName').textContent = TERM_LABELS[appData.activeTerm] || '';
+
+            const sourceSelect = document.getElementById('importSourceTerm');
+            const otherTerms = ALL_TERM_KEYS.filter(k => k !== appData.activeTerm);
+            sourceSelect.innerHTML = otherTerms.map(k => `<option value="${k}">${TERM_LABELS[k]}</option>`).join('');
+
+            const targetSelect = document.getElementById('importTargetCriterion');
+            targetSelect.innerHTML = `
+                <option value="__new__">+ إنشاء معيار جديد تلقائياً باسم المصدر</option>
+                ${currentTermData.criteria.map(cr => `<option value="${cr.id}">${cr.name} (${cr.weight}%)</option>`).join('')}
+            `;
+
+            document.getElementById('importGradesModal').classList.remove('hidden');
+        }
+
+        function closeImportGradesModal() {
+            document.getElementById('importGradesModal').classList.add('hidden');
+        }
+
+        function executeImportGrades(event) {
+            event.preventDefault();
+            const active = getActiveClass();
+            const targetTermData = getActiveTermData();
+            if (!active || !targetTermData) return;
+
+            const sourceTermKey = document.getElementById('importSourceTerm').value;
+            let targetCriterionId = document.getElementById('importTargetCriterion').value;
+
+            const sourceTermData = active.terms?.[sourceTermKey];
+            if (!sourceTermData) {
+                showToast('لا توجد بيانات في المصدر المختار', true);
+                return;
+            }
+
+            if (targetCriterionId === '__new__') {
+                targetCriterionId = 'cr_' + Date.now();
+                targetTermData.criteria.push({
+                    id: targetCriterionId,
+                    name: TERM_LABELS[sourceTermKey] || 'معدل مستورد',
+                    weight: 25
+                });
+            }
+
+            let importedCount = 0;
+            targetTermData.students.forEach(st => {
+                const sourceStudent = sourceTermData.students.find(s => s.id === st.id);
+                if (!sourceStudent) return;
+                const avg = calculateStudentAverage(sourceStudent, sourceTermData.criteria);
+                if (avg !== null) {
+                    if (!st.grades) st.grades = {};
+                    st.grades[targetCriterionId] = Number(avg.toFixed(1));
+                    importedCount++;
+                }
+            });
+
+            saveData();
+            closeImportGradesModal();
+            renderCriteria();
+            renderGradesTable();
+            updateClassStats();
+            renderCharts();
+
+            if (importedCount > 0) {
+                showToast(`تم نقل علامات ${importedCount} طالب من ${TERM_LABELS[sourceTermKey]} بنجاح!`);
+            } else {
+                showToast(`لم يتم العثور على علامات نهائية في ${TERM_LABELS[sourceTermKey]}`, true);
+            }
         }
 
         // ================= العرض والتحديث =================
@@ -977,7 +1192,6 @@
             const titleInput = document.getElementById('currentClassTitleInput');
             if (titleInput) titleInput.value = active.name;
 
-            // دوائر اختيار لون الصف
             const colorPicker = document.getElementById('colorPickerContainer');
             colorPicker.innerHTML = CLASS_COLORS.map(c => `
                 <button type="button" onclick="setClassColor('${c.id}')" title="${c.name}"
@@ -985,14 +1199,16 @@
                 </button>
             `).join('');
 
-            // أزرار الفصول
-            ['term1', 'term2', 'term3'].forEach(t => {
+            ALL_TERM_KEYS.forEach(t => {
                 const btn = document.getElementById('btn-' + t);
+                if (!btn) return;
                 const tc = TERM_COLORS[t];
                 if (t === appData.activeTerm) {
-                    btn.className = `term-btn px-4 py-1.5 rounded-lg text-xs font-bold transition ${tc.bg} text-white shadow-sm`;
+                    btn.className = `term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${tc.bg} text-white shadow-sm ring-2 ring-offset-1 ring-slate-300`;
+                    btn.innerHTML = `<span class="w-2 h-2 rounded-full bg-white active-pulse-dot flex-shrink-0"></span><span>${TERM_LABELS[t]}</span>`;
                 } else {
-                    btn.className = `term-btn px-4 py-1.5 rounded-lg text-xs font-bold transition ${tc.softBg} ${tc.text} border ${tc.border} ${tc.hover}`;
+                    btn.className = `term-btn px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${tc.softBg} ${tc.text} border ${tc.border} ${tc.hover}`;
+                    btn.innerHTML = `<span>${TERM_LABELS[t]}</span>`;
                 }
             });
 
@@ -1021,9 +1237,9 @@
                 const stCount = cls.terms?.[appData.activeTerm]?.students?.length || 0;
                 return `
                     <button onclick="selectClass('${cls.id}')"
-                            class="w-full text-right p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isActive ? `${colorObj.bg} text-white border-transparent shadow-md` : `${colorObj.softBg} ${colorObj.text} ${colorObj.border} hover:brightness-95`}">
+                            class="w-full text-right p-3 rounded-xl border-2 transition flex items-center justify-between gap-2 ${isActive ? `${colorObj.bg} text-white border-transparent shadow-md ring-2 ring-offset-1 ring-slate-300` : `${colorObj.softBg} ${colorObj.text} ${colorObj.border} hover:brightness-95`}">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="w-3 h-3 rounded-full flex-shrink-0 ${isActive ? 'bg-white' : colorObj.bg}"></span>
+                            <span class="w-3 h-3 rounded-full flex-shrink-0 ${isActive ? 'bg-white active-pulse-dot' : colorObj.bg}"></span>
                             <span class="font-bold text-sm truncate">${cls.name}</span>
                         </div>
                         <span class="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${isActive ? 'bg-white/20 text-white' : 'bg-white/80 text-slate-700'}">${stCount}</span>
@@ -1087,6 +1303,7 @@
             if (!termData) return;
 
             let headHTML = `<tr>
+                <th class="no-print px-2 py-3 text-center w-10" title="سحب لإعادة الترتيب">ترتيب</th>
                 <th class="px-4 py-3 text-center w-12">#</th>
                 <th class="px-4 py-3 text-right min-w-[180px]">اسم الطالب</th>`;
             termData.criteria.forEach(cr => {
@@ -1109,7 +1326,16 @@
 
             tbody.innerHTML = termData.students.map((st, idx) => {
                 const avg = calculateStudentAverage(st, termData.criteria);
-                let rowHTML = `<tr class="hover:bg-slate-50/80 transition">
+                let rowHTML = `<tr draggable="true"
+                    ondragstart="handleStudentDragStart(event, '${st.id}')"
+                    ondragover="handleStudentDragOver(event)"
+                    ondragleave="handleStudentDragLeave(event)"
+                    ondrop="handleStudentDrop(event, '${st.id}')"
+                    ondragend="handleStudentDragEnd(event)"
+                    class="hover:bg-slate-50/80 transition">
+                    <td class="no-print px-2 py-2 text-center cursor-grab active:cursor-grabbing text-slate-400 hover:text-indigo-600" title="اسحب لتبديل موقع الطالب">
+                        <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8h16M4 16h16"></path></svg>
+                    </td>
                     <td class="px-4 py-3 text-center text-slate-400 font-bold">${idx + 1}</td>
                     <td class="px-2 py-2">
                         <input type="text" value="${st.name.replace(/"/g, '&quot;')}" 
@@ -1119,11 +1345,13 @@
                                class="w-full min-w-[160px] bg-transparent font-bold text-slate-800 border border-transparent hover:border-slate-300 focus:border-indigo-500 focus:bg-white rounded-lg px-2 py-1 text-sm focus:outline-none transition">
                     </td>`;
 
-                termData.criteria.forEach(cr => {
+                termData.criteria.forEach((cr, crIdx) => {
                     const val = st.grades?.[cr.id] ?? '';
                     rowHTML += `<td class="px-2 py-2 text-center">
                         <input type="number" min="0" max="100" step="0.5" value="${val}" placeholder="-"
+                               data-row="${idx}" data-col="${crIdx}"
                                oninput="updateGrade('${st.id}', '${cr.id}', this.value)"
+                               onkeydown="handleGradeKeyDown(event, ${idx}, ${crIdx})"
                                class="w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-center text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white">
                     </td>`;
                 });
@@ -1157,6 +1385,80 @@
                 const classAvg = avgs.reduce((a, b) => a + b, 0) / avgs.length;
                 avgEl.textContent = classAvg.toFixed(1) + '%';
             }
+        }
+
+        // ================= التنقل بين العلامات بأسهم لوحة المفاتيح =================
+        function handleGradeKeyDown(event, row, col) {
+            const key = event.key;
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(key)) return;
+
+            let nextRow = row;
+            let nextCol = col;
+
+            if (key === 'ArrowLeft') nextCol = col + 1;
+            else if (key === 'ArrowRight') nextCol = col - 1;
+            else if (key === 'ArrowDown') nextRow = row + 1;
+            else if (key === 'ArrowUp') nextRow = row - 1;
+
+            const targetInput = document.querySelector(`input[data-row="${nextRow}"][data-col="${nextCol}"]`);
+            if (targetInput) {
+                event.preventDefault();
+                targetInput.focus();
+                targetInput.select();
+            }
+        }
+
+        // ================= إعادة ترتيب الطلاب بالسحب والإفلات =================
+        let draggedStudentId = null;
+
+        function handleStudentDragStart(event, studentId) {
+            draggedStudentId = studentId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', studentId);
+            event.currentTarget.classList.add('opacity-50', 'bg-indigo-50');
+        }
+
+        function handleStudentDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            const row = event.currentTarget;
+            if (row && !row.classList.contains('border-t-2')) {
+                row.classList.add('border-t-2', 'border-indigo-500');
+            }
+        }
+
+        function handleStudentDragLeave(event) {
+            event.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+        }
+
+        function handleStudentDrop(event, targetStudentId) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('border-t-2', 'border-indigo-500');
+            if (!draggedStudentId || draggedStudentId === targetStudentId) return;
+
+            const termData = getActiveTermData();
+            if (!termData) return;
+
+            const fromIndex = termData.students.findIndex(s => s.id === draggedStudentId);
+            const toIndex = termData.students.findIndex(s => s.id === targetStudentId);
+            if (fromIndex === -1 || toIndex === -1) return;
+
+            const [movedStudent] = termData.students.splice(fromIndex, 1);
+            termData.students.splice(toIndex, 0, movedStudent);
+
+            syncStudentsAcrossTerms('reorder', { orderIds: termData.students.map(s => s.id) });
+
+            saveData();
+            renderGradesTable();
+            renderCharts();
+            showToast('تم تحديث ترتيب الطلاب في جميع الفصول');
+        }
+
+        function handleStudentDragEnd(event) {
+            draggedStudentId = null;
+            document.querySelectorAll('#gradesTableBody tr').forEach(tr => {
+                tr.classList.remove('opacity-50', 'bg-indigo-50', 'border-t-2', 'border-indigo-500');
+            });
         }
 
         // ================= الرسوم البيانية التفاعلية =================
@@ -1194,7 +1496,6 @@
             const filterSelect = document.getElementById('chartCriterionFilter');
             if (!termData || !chartsGrid || !filterSelect || typeof Chart === 'undefined') return;
 
-            // تحديث خيارات القائمة المنسدلة بالمعايير الحالية مع الحفاظ على الاختيار السابق
             const prevValue = filterSelect.value || 'final';
             filterSelect.innerHTML = `
                 <option value="final">المعدل النهائي</option>
@@ -1216,7 +1517,6 @@
             const active = getActiveClass();
             const classColorHex = getColorObj(active?.colorId).hex || '#4f46e5';
 
-            // 1. رسم بياني: متوسط الصف في كل معيار
             const criteriaLabels = termData.criteria.map(c => c.name);
             const criteriaAvgs = termData.criteria.map(cr => {
                 const vals = termData.students
@@ -1254,7 +1554,6 @@
                 }
             });
 
-            // 2. رسم بياني: مقارنة الطلاب أو توزيع التقديرات
             const selectedFilter = filterSelect.value;
             const titleEl = document.getElementById('studentsChartTitle');
             const ctx2 = document.getElementById('studentsCompareChart').getContext('2d');
